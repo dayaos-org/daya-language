@@ -101,7 +101,9 @@ Every user can compile their own customizable WebView/Desktop/Mobile application
 3. **Run the Compiler in GitHub Actions**
    - Open the **Actions** tab in your GitHub repository → select **Daya Public App Builder** → click **Run workflow**.
    - Fill in the customization inputs:
-     - `script`: path to your `.dya` file (e.g. `package/pak/webview_app/main.dya` or `apps/my_app/main.dya`)
+     - `webview_url`: *(Quickest — no code needed)* enter any website URL (e.g. `https://my-site.com`) to build a native WebView app without editing any `.dya` file
+     - `source_repo`: *(Optional)* enter your own GitHub repo URL containing `main.dya` (e.g. `https://github.com/user/my-app`) to compile your external project
+     - `script`: path to your `.dya` file (e.g. `package/pak/webview_app/main.dya`, `apps/my_app/main.dya`, or `main.dya` inside `source_repo`)
      - `app_name`: your application display name (e.g. `My Daya App`)
      - `version`: your application version (e.g. `1.0.0`)
      - `publisher`: your publisher name
