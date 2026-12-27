@@ -1,0 +1,9 @@
+{
+  "branch": "compile/linux",
+  "title": "Linux (x64 / arm64) WebView & Debian .deb",
+  "output": "DayaApp + DayaApp.deb + DayaApp.desktop",
+  "default_webview_url": "https://dayaku.pages.dev/",
+  "publisher": "Dwi Bakti N",
+  "version": "3.0.0",
+  "command": "./daya build package/pak/webview_app/main.dya dist/DayaApp.deb webview --target linux-x64 --icon icon/icon.png --name \"Daya App\" --version \"3.0.0\" --publisher \"Dwi Bakti N\""
+}
