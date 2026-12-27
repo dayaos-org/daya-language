@@ -411,8 +411,28 @@ static int build_android_apk(const char *name, const char *app_name, const char 
         app_name, have_icon ? "        android:icon=\"@mipmap/ic_launcher\"\n" : "", publisher, version);
     write_text_file(p, b.p); free(b.p); memset(&b, 0, sizeof b);
 
+    char detected_url[1024] = "";
+    char *sc_src = read_all(script, NULL);
+    if (sc_src) {
+        for (const char *l = sc_src; l; l = strchr(l, '\n'), l = l ? l + 1 : NULL) {
+            const char *q = l; while (*q == ' ' || *q == '\t') q++;
+            if (*q == ';' || *q == '#') continue;
+            const char *u = strstr(q, "https://");
+            if (!u) u = strstr(q, "http://");
+            if (u && strncmp(u, "http://127.0.0.1", 16) && strncmp(u, "http://localhost", 16)) {
+                size_t ul = strcspn(u, "\"' \t\r\n");
+                if (ul > 8 && ul < sizeof detected_url) {
+                    memcpy(detected_url, u, ul);
+                    detected_url[ul] = 0;
+                    break;
+                }
+            }
+        }
+        free(sc_src);
+    }
+
     snprintf(p, sizeof p, "%s/app/src/main/java/id/daya/%s/MainActivity.java", proj, pkg_id);
-    const char *start_url = has_public_index ? "file:///android_asset/public/index.html" : "file:///android_asset/index.html";
+    const char *start_url = detected_url[0] ? detected_url : (has_public_index ? "file:///android_asset/public/index.html" : "file:///android_asset/index.html");
     buf_fmt(&b,
         "package id.daya.%s;\n\n"
         "import android.app.Activity;\n"
