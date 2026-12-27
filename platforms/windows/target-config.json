@@ -1,0 +1,9 @@
+{
+  "branch": "compile/windows",
+  "title": "Windows (x64) WebView & Setup Installer",
+  "output": "DayaApp.exe + DayaApp-setup.exe",
+  "default_webview_url": "https://dayaku.pages.dev/",
+  "publisher": "Dwi Bakti N",
+  "version": "3.0.0",
+  "command": ".\\daya.exe build package/pak/webview_app/main.dya dist/DayaApp.exe webview --installer --target windows --icon icon/icon.ico --name \"Daya App\" --version \"3.0.0\" --publisher \"Dwi Bakti N\""
+}
