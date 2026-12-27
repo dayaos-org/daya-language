@@ -79,8 +79,9 @@ See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
 Every user can compile their own customizable WebView/Desktop/Mobile application directly in the cloud without colliding with other users and **without publishing their compiled app publicly**:
 
-1. **Create Your Own Isolated Fork (Private Build Space)**
-   - Click **Fork** in the top-right corner of this GitHub repository to copy it to your own GitHub account.
+1. **Create Your Own Isolated Fork (Required to Unlock "Run workflow")**
+   - GitHub only shows the **Run workflow** button to users with **Write** access to a repository. Public visitors cannot trigger **Run workflow** directly on the main repo.
+   - Click **Fork** in the top-right corner of this GitHub repository to copy it to your own GitHub account (where you have full Write access).
    - *(Recommended for privacy)*: In your forked repository **Settings → Danger Zone → Change repository visibility**, set it to **Private** (or keep your app scripts in `apps/` which is ignored by `.gitignore`) so only **you** can view your source code and compiled builds.
    - **`Daya Public App Builder` never publishes to public GitHub Releases** — compiled files are uploaded strictly as workflow **Artifacts** scoped to your own GitHub run (`app-<username>-<run_id>-...`), so other users cannot overwrite or conflict with your build.
 
