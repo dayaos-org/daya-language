@@ -1,0 +1,9 @@
+{
+  "branch": "compile/macos",
+  "title": "macOS (Apple Silicon / Universal) .app & .dmg",
+  "output": "DayaApp.app + DayaApp.dmg",
+  "default_webview_url": "https://dayaku.pages.dev/",
+  "publisher": "Dwi Bakti N",
+  "version": "3.0.0",
+  "command": "./daya build package/pak/webview_app/main.dya dist/DayaApp.dmg webview --target macos-arm64 --icon icon/icon.png --name \"Daya App\" --version \"3.0.0\" --publisher \"Dwi Bakti N\""
+}
