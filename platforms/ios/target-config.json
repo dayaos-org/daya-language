@@ -1,0 +1,9 @@
+{
+  "branch": "compile/ios",
+  "title": "iOS Swift WKWebView (.ipa / Xcode Project)",
+  "output": "DayaApp.ipa / DayaApp.ipa.zip",
+  "default_webview_url": "https://dayaku.pages.dev/",
+  "publisher": "Dwi Bakti N",
+  "version": "3.0.0",
+  "command": "./daya build package/pak/webview_app/main.dya dist/DayaApp.ipa ios --icon icon/icon.png --name \"Daya App\" --version \"3.0.0\" --publisher \"Dwi Bakti N\""
+}
