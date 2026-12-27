@@ -42,7 +42,7 @@ WizardSmallImageFile={#SourceRoot}\icon\wizard-small.bmp
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".git,.git\*,build,build\*,dist,dist\*,apt-repo,apt-repo\*,*.iss,*.tar.gz,daya-setup-win64.exe"
+Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".git,.git\*,.github,.github\*,extension,extension\*,build,build\*,dist,dist\*,apt-repo,apt-repo\*,*.iss,*.tar.gz,daya-setup-win64.exe"
 
 [Registry]
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:GetUpdatedPath}"; Check: NeedsAddPath
