@@ -1,0 +1,9 @@
+{
+  "branch": "compile/apk",
+  "title": "Android Native WebView (.apk)",
+  "output": "DayaApp.apk",
+  "default_webview_url": "https://dayaku.pages.dev/",
+  "publisher": "Dwi Bakti N",
+  "version": "3.0.0",
+  "command": "./daya build package/pak/webview_app/main.dya dist/DayaApp.apk apk --icon icon/icon.png --name \"Daya App\" --version \"3.0.0\" --publisher \"Dwi Bakti N\""
+}
