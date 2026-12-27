@@ -5,6 +5,7 @@ dist/
 apps/
 *-deb/
 *-android/
+*-ios/
 *-setup.iss
 runtimes/
 pkg/

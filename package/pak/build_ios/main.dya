@@ -1,0 +1,14 @@
+; Build iOS WKWebView App (.ipa / Xcode Project) with Icon, Version & Publisher
+; Run: .\daya.exe package/pak/build_ios/main.dya
+; Or via CLI:
+;   .\daya.exe build package/pak/webview_app/main.dya dist/DayaApp.ipa ios --icon icon/icon.png --name "Daya App" --version "3.0.0" --publisher "Dwi Bakti N"
+
+import "builder"
+
+mod compile_ios():
+    print "Building iOS WKWebView app (.ipa / Xcode project)..."
+    build_ios_ipa("package/pak/webview_app/main.dya", "dist/DayaApp.ipa", "icon/icon.png", "Daya App", "3.0.0", "Dwi Bakti N")
+    print "Done! Check dist/DayaApp.ipa or dist/DayaApp.ipa.zip"
+end
+
+compile_ios()

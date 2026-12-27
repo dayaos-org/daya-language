@@ -519,6 +519,161 @@ static int build_android_apk(const char *name, const char *app_name, const char 
     printf("[build] Install Gradle + Android SDK and run: gradle -p \"%s\" assembleDebug\n", proj);
     return 0;
 }
+static int build_ios_ipa(const char *name, const char *app_name, const char *version, const char *publisher, const char *bundle_id, const char *script, const char *out, const char *icon) {
+    char stem[128]; snprintf(stem, sizeof stem, "%s", name);
+    char proj[1024], p[2048];
+    snprintf(proj, sizeof proj, "%s-ios", stem);
+    make_dirs(proj);
+
+    /* Copy web assets & script */
+    snprintf(p, sizeof p, "%s/App/Assets", proj); make_dirs(p);
+    if (is_dir("public")) {
+        snprintf(p, sizeof p, "%s/App/Assets/public", proj);
+        copy_dir_rec("public", p);
+    }
+    snprintf(p, sizeof p, "%s/App/Assets/main.dya", proj);
+    copy_file(script, p);
+
+    snprintf(p, sizeof p, "%s/App/Assets/public/index.html", proj);
+    int has_public_index = is_file(p);
+
+    char detected_url[1024] = "";
+    char *sc_src = read_all(script, NULL);
+    if (sc_src) {
+        for (const char *l = sc_src; l; l = strchr(l, '\n'), l = l ? l + 1 : NULL) {
+            const char *q = l; while (*q == ' ' || *q == '\t') q++;
+            if (*q == ';' || *q == '#') continue;
+            const char *u = strstr(q, "https://");
+            if (!u) u = strstr(q, "http://");
+            if (u && strncmp(u, "http://127.0.0.1", 16) && strncmp(u, "http://localhost", 16)) {
+                size_t ul = strcspn(u, "\"' \t\r\n");
+                if (ul > 8 && ul < sizeof detected_url) {
+                    memcpy(detected_url, u, ul);
+                    detected_url[ul] = 0;
+                    break;
+                }
+            }
+        }
+        free(sc_src);
+    }
+    if (!has_public_index && !detected_url[0]) {
+        snprintf(p, sizeof p, "%s/App/Assets/index.html", proj);
+        Buf h = {0};
+        buf_fmt(&h,
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>%s</title>"
+            "<style>body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}"
+            ".card{background:#1e293b;padding:24px 32px;border-radius:16px;border:1px solid #334155;max-width:420px}"
+            "h1{margin:0 0 8px;font-size:22px}p{margin:0;color:#94a3b8;font-size:14px}</style></head>"
+            "<body><div class='card'><h1>%s</h1><p>Daya iOS WKWebView App (%s)</p></div></body></html>",
+            app_name, app_name, script);
+        write_text_file(p, h.p); free(h.p);
+    }
+
+    /* Icon */
+    int have_icon = 0;
+    const char *ic = icon && *icon ? icon : (is_file("icon/icon.png") ? "icon/icon.png" : NULL);
+    if (ic && is_file(ic) && has_ext_ci(ic, ".png")) {
+        snprintf(p, sizeof p, "%s/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png", proj);
+        make_parent(p);
+        have_icon = copy_file(ic, p);
+        snprintf(p, sizeof p, "%s/App/Assets.xcassets/AppIcon.appiconset/Contents.json", proj);
+        write_text_file(p,
+            "{\n  \"images\": [\n    {\n      \"filename\": \"icon-1024.png\",\n      \"idiom\": \"universal\",\n      \"platform\": \"ios\",\n      \"size\": \"1024x1024\"\n    }\n  ],\n  \"info\": { \"author\": \"xcode\", \"version\": 1 }\n}\n");
+    }
+
+    /* Info.plist */
+    Buf b = {0};
+    snprintf(p, sizeof p, "%s/App/Info.plist", proj);
+    buf_fmt(&b,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        "<plist version=\"1.0\"><dict>\n"
+        "<key>CFBundleName</key><string>%s</string>\n"
+        "<key>CFBundleDisplayName</key><string>%s</string>\n"
+        "<key>CFBundleIdentifier</key><string>%s</string>\n"
+        "<key>CFBundleShortVersionString</key><string>%s</string>\n"
+        "<key>CFBundleVersion</key><string>1</string>\n"
+        "<key>NSHumanReadableCopyright</key><string>Copyright (c) %s</string>\n"
+        "<key>CFBundlePackageType</key><string>APPL</string>\n"
+        "<key>UILaunchScreen</key><dict/>\n"
+        "<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>\n"
+        "</dict></plist>\n",
+        app_name, app_name, bundle_id, version, publisher);
+    write_text_file(p, b.p); free(b.p); memset(&b, 0, sizeof b);
+
+    /* Swift WKWebView App */
+    snprintf(p, sizeof p, "%s/App/AppDelegate.swift", proj);
+    buf_fmt(&b,
+        "import UIKit\nimport WebKit\n\n"
+        "@main\nclass AppDelegate: UIResponder, UIApplicationDelegate {\n"
+        "    var window: UIWindow?\n"
+        "    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {\n"
+        "        let win = UIWindow(frame: UIScreen.main.bounds)\n"
+        "        win.rootViewController = ViewController()\n"
+        "        win.makeKeyAndVisible()\n"
+        "        self.window = win\n"
+        "        return true\n"
+        "    }\n}\n\n"
+        "class ViewController: UIViewController {\n"
+        "    override func loadView() {\n"
+        "        let webView = WKWebView()\n"
+        "        self.view = webView\n"
+        "        if let url = URL(string: \"%s\") {\n"
+        "            webView.load(URLRequest(url: url))\n"
+        "        }\n"
+        "    }\n}\n",
+        detected_url[0] ? detected_url : "https://dayaku.pages.dev/");
+    write_text_file(p, b.p); free(b.p); memset(&b, 0, sizeof b);
+
+    /* XcodeGen project.yml for easy Xcode / xcodebuild generation */
+    snprintf(p, sizeof p, "%s/project.yml", proj);
+    buf_fmt(&b,
+        "name: %s\n"
+        "options:\n  bundleIdPrefix: id.daya\n"
+        "targets:\n"
+        "  %s:\n"
+        "    type: application\n"
+        "    platform: iOS\n"
+        "    deploymentTarget: \"15.0\"\n"
+        "    sources: [App]\n"
+        "    info:\n      path: App/Info.plist\n"
+        "    settings:\n      base:\n        PRODUCT_BUNDLE_IDENTIFIER: %s\n"
+        "        MARKETING_VERSION: %s\n",
+        stem, stem, bundle_id, version);
+    write_text_file(p, b.p); free(b.p);
+
+    printf("[build] iOS WKWebView project generated in %s/\n", proj);
+    if (program_exists("xcodebuild") && program_exists("xcodegen")) {
+        char cmd[2400];
+        snprintf(cmd, sizeof cmd, "cd \"%s\" && xcodegen generate && xcodebuild -scheme \"%s\" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO -derivedDataPath build", proj, stem);
+        if (system(cmd) == 0) {
+            char app_out[2048];
+            snprintf(app_out, sizeof app_out, "%s/build/Build/Products/Release-iphoneos/%s.app", proj, stem);
+            if (is_dir(app_out)) {
+                char payload_dir[2048]; snprintf(payload_dir, sizeof payload_dir, "%s/Payload", proj);
+                make_dirs(payload_dir);
+                snprintf(cmd, sizeof cmd, "cp -R \"%s\" \"%s/\" && cd \"%s\" && zip -qr \"%s\" Payload", app_out, payload_dir, proj, out);
+                if (system(cmd) == 0 && is_file(out)) {
+                    printf("[build] %s  (ios-ipa, WKWebView%s)\n", out, have_icon ? ", with icon" : "");
+                    return 0;
+                }
+            }
+        }
+    }
+    if (program_exists("tar")) {
+        char zip_out[2048], cmd[2400];
+        snprintf(zip_out, sizeof zip_out, "%s.zip", out);
+        make_parent(zip_out);
+        snprintf(cmd, sizeof cmd, "tar -a -cf \"%s\" \"%s\"", zip_out, proj);
+        if (system(cmd) == 0 && is_file(zip_out)) {
+            printf("[build] %s  (iOS WKWebView Xcode project; open with Xcode / xcodegen on macOS to export .ipa)\n", zip_out);
+            return 0;
+        }
+    }
+    return 0;
+}
 
 static void ar_add(Buf *ar, const char *name, const void *data, size_t len) {
     char hdr[61];
@@ -705,10 +860,10 @@ static int build_macos_dmg(const char *dmg_out, const char *app_dir, const char 
 }
 
 static void build_usage(void) {
-    puts("Usage: daya build <script.dya> <output> [terminal|gui|web|webview|apk] [icon]\n"
-         "  --target T          windows | macos | linux | apk | windows-x64 | linux-x64 | linux-arm64 | macos-x64 | macos-arm64 | all\n"
+    puts("Usage: daya build <script.dya> <output> [terminal|gui|web|webview|apk|ios] [icon]\n"
+         "  --target T          windows | macos | linux | apk | ios | windows-x64 | linux-x64 | linux-arm64 | macos-x64 | macos-arm64 | all\n"
          "  --installer         also build installable package (-setup.exe / .deb / .dmg)\n"
-         "  --icon PATH         bundle/embed app icon (.png for macOS/Linux/APK, .ico for Windows)\n"
+         "  --icon PATH         bundle/embed app icon (.png for macOS/Linux/APK/iOS, .ico for Windows)\n"
          "  --name NAME         application display name (default: output name)\n"
          "  --version VER       application version (default: 3.0.0)\n"
          "  --publisher PUB     publisher name (default: Dwi Bakti N)\n"
@@ -717,7 +872,7 @@ static void build_usage(void) {
          "  --with-project      bundle the whole project folder (for Laravel / npm apps)\n"
          "  --with-node-modules bundle node_modules (only works on the same OS)\n"
          "  --with-env          bundle .env files (they contain secrets)\n"
-         "Outputs ending in .app, .deb, .dmg, or .apk build the corresponding package.");
+         "Outputs ending in .app, .deb, .dmg, .apk, or .ipa build the corresponding package.");
 }
 static int cmd_build(int argc, char **argv) {
     const char *script = NULL, *out = NULL, *mode = "terminal", *icon = NULL, *target = NULL, *adds[64];
@@ -765,6 +920,9 @@ static int cmd_build(int argc, char **argv) {
 
     if (has_ext_ci(out, ".apk") || !strcmp(mode, "apk") || (target && (!strcmp(target, "apk") || !strcmp(target, "android")))) {
         return build_android_apk(name, app_name, version, publisher, bundle_id, s, out, icon);
+    }
+    if (has_ext_ci(out, ".ipa") || !strcmp(mode, "ios") || (target && !strcmp(target, "ios"))) {
+        return build_ios_ipa(name, app_name, version, publisher, bundle_id, s, out, icon);
     }
 
     Pak k; memset(&k, 0, sizeof k); k.node_modules = node; k.env = env;

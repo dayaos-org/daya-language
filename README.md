@@ -108,16 +108,27 @@ Every user can compile their own customizable WebView/Desktop/Mobile application
      - `app_name`: your application display name (e.g. `My Daya App`)
      - `version`: your application version (e.g. `1.0.0`)
      - `publisher`: your publisher name
-     - `mode`: `webview`, `gui`, `terminal`, or `apk`
+     - `mode`: `webview`, `gui`, `terminal`, `apk`, or `ios`
      - `icon_png` / `icon_ico`: paths to your custom `.png` and `.ico` icons
-     - `targets`: `all`, `windows`, `linux`, `macos`, or `apk`
+     - `targets`: `all`, `windows`, `linux`, `macos`, `apk`, or `ios`
 
-4. **Download Your Compiled Apps & Installers**
+4. **Dedicated Per-Platform Compile Branches**
+   You can also trigger each platform individually by pushing to its dedicated branch in your fork:
+   | Branch | Platform Compiled | Output Artifact |
+   | :--- | :--- | :--- |
+   | `compile/windows` | Windows (x64) | `DayaApp.exe` + `DayaApp-setup.exe` |
+   | `compile/macos` | macOS (Apple Silicon / Universal) | `DayaApp.app` + `DayaApp.dmg` |
+   | `compile/linux` | Linux (x64) | `DayaApp` + `DayaApp.deb` |
+   | `compile/apk` | Android (Native WebView) | `DayaApp.apk` |
+   | `compile/ios` | iOS (Swift `WKWebView`) | `DayaApp.ipa` / Xcode Project `.zip` |
+
+5. **Download Your Compiled Apps & Installers**
    - Once the workflow finishes, scroll down to **Artifacts** on your workflow run page (only visible in your own run/repo):
      - **Windows:** `DayaApp.exe` (WebView app) & `DayaApp-setup.exe` (Inno Setup 7 installer)
      - **Linux:** `DayaApp` (binary) & `DayaApp.deb` (Debian/Ubuntu installer)
      - **macOS:** `DayaApp.app` (bundle) & `DayaApp.dmg` (disk image)
      - **Android:** `DayaApp.apk` (Native WebView APK)
+     - **iOS:** `DayaApp.ipa` / `DayaApp.ipa.zip` (Swift `WKWebView` Xcode project)
 
 ---
 

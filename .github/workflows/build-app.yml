@@ -1,6 +1,13 @@
 name: Daya Public App Builder
 
 on:
+  push:
+    branches:
+      - compile/windows
+      - compile/macos
+      - compile/linux
+      - compile/apk
+      - compile/ios
   workflow_dispatch:
     inputs:
       script:
@@ -34,7 +41,7 @@ on:
         default: 'Dwi Bakti N'
         type: string
       mode:
-        description: 'Build mode (webview, gui, terminal, apk)'
+        description: 'Build mode (webview, gui, terminal, apk, ios)'
         required: true
         default: 'webview'
         type: choice
@@ -43,8 +50,9 @@ on:
           - gui
           - terminal
           - apk
+          - ios
       icon_png:
-        description: 'PNG icon path (Linux, macOS, Android APK)'
+        description: 'PNG icon path (Linux, macOS, Android APK, iOS)'
         required: false
         default: 'icon/icon.png'
         type: string
@@ -64,10 +72,12 @@ on:
           - linux
           - macos
           - apk
+          - ios
 
 jobs:
-  build-linux-and-macos:
-    if: inputs.targets == 'all' || inputs.targets == 'linux' || inputs.targets == 'macos'
+  # Branch: compile/linux  (or workflow_dispatch targets: all | linux)
+  build-linux:
+    if: github.ref == 'refs/heads/compile/linux' || (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'linux'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -76,7 +86,59 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout user source_repo (if provided)
-        if: inputs.source_repo != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.source_repo != ''
+        run: git clone --depth 1 "${{ inputs.source_repo }}" user-app
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: '0.13.0'
+
+      - name: Build isolated Linux App & .deb Installer
+        run: |
+          chmod +x build-all.sh build.sh
+          ./build-all.sh
+          ./build.sh
+          OUT_DIR="dist/${{ github.actor }}-${{ github.run_id }}"
+          mkdir -p "$OUT_DIR"
+
+          ENTRY_SCRIPT="${{ inputs.script || 'package/pak/webview_app/main.dya' }}"
+          ICON_PNG="${{ inputs.icon_png || 'icon/icon.png' }}"
+          APP_NAME="${{ inputs.app_name || 'Daya App' }}"
+          VERSION="${{ inputs.version || '3.0.0' }}"
+          PUBLISHER="${{ inputs.publisher || 'Dwi Bakti N' }}"
+          MODE="${{ inputs.mode || 'webview' }}"
+
+          if [ -n "${{ inputs.source_repo }}" ]; then
+            [ -f "user-app/$ENTRY_SCRIPT" ] && ENTRY_SCRIPT="user-app/$ENTRY_SCRIPT"
+            [ -f "user-app/$ICON_PNG" ] && ICON_PNG="user-app/$ICON_PNG"
+          fi
+          if [ -n "${{ inputs.webview_url }}" ]; then
+            mkdir -p "apps/${{ github.actor }}-${{ github.run_id }}"
+            ENTRY_SCRIPT="apps/${{ github.actor }}-${{ github.run_id }}/main.dya"
+            printf 'gui_web "%s" "%s" 1160 760\n' "$APP_NAME" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
+          fi
+
+          ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.deb" "$MODE" --target linux-x64 --icon "$ICON_PNG" --name "$APP_NAME" --version "$VERSION" --publisher "$PUBLISHER"
+
+      - name: Upload isolated Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ github.actor }}-${{ github.run_id }}-linux
+          path: dist/${{ github.actor }}-${{ github.run_id }}/
+
+  # Branch: compile/macos  (or workflow_dispatch targets: all | macos)
+  build-macos:
+    if: github.ref == 'refs/heads/compile/macos' || (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'macos'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Daya compiler repository
+        uses: actions/checkout@v4
+
+      - name: Checkout user source_repo (if provided)
+        if: github.event_name == 'workflow_dispatch' && inputs.source_repo != ''
         run: git clone --depth 1 "${{ inputs.source_repo }}" user-app
 
       - name: Install genisoimage for macOS .dmg packaging
@@ -87,7 +149,7 @@ jobs:
         with:
           version: '0.13.0'
 
-      - name: Build isolated Linux (.deb) & macOS (.app / .dmg)
+      - name: Build isolated macOS .app & .dmg Installer
         run: |
           chmod +x build-all.sh build.sh
           ./build-all.sh
@@ -95,8 +157,13 @@ jobs:
           OUT_DIR="dist/${{ github.actor }}-${{ github.run_id }}"
           mkdir -p "$OUT_DIR"
 
-          ENTRY_SCRIPT="${{ inputs.script }}"
-          ICON_PNG="${{ inputs.icon_png }}"
+          ENTRY_SCRIPT="${{ inputs.script || 'package/pak/webview_app/main.dya' }}"
+          ICON_PNG="${{ inputs.icon_png || 'icon/icon.png' }}"
+          APP_NAME="${{ inputs.app_name || 'Daya App' }}"
+          VERSION="${{ inputs.version || '3.0.0' }}"
+          PUBLISHER="${{ inputs.publisher || 'Dwi Bakti N' }}"
+          MODE="${{ inputs.mode || 'webview' }}"
+
           if [ -n "${{ inputs.source_repo }}" ]; then
             [ -f "user-app/$ENTRY_SCRIPT" ] && ENTRY_SCRIPT="user-app/$ENTRY_SCRIPT"
             [ -f "user-app/$ICON_PNG" ] && ICON_PNG="user-app/$ICON_PNG"
@@ -104,24 +171,20 @@ jobs:
           if [ -n "${{ inputs.webview_url }}" ]; then
             mkdir -p "apps/${{ github.actor }}-${{ github.run_id }}"
             ENTRY_SCRIPT="apps/${{ github.actor }}-${{ github.run_id }}/main.dya"
-            printf 'gui_web "%s" "%s" 1160 760\n' "${{ inputs.app_name }}" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
+            printf 'gui_web "%s" "%s" 1160 760\n' "$APP_NAME" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
           fi
 
-          if [ "${{ inputs.targets }}" = "all" ] || [ "${{ inputs.targets }}" = "linux" ]; then
-            ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.deb" "${{ inputs.mode }}" --target linux-x64 --icon "$ICON_PNG" --name "${{ inputs.app_name }}" --version "${{ inputs.version }}" --publisher "${{ inputs.publisher }}"
-          fi
-          if [ "${{ inputs.targets }}" = "all" ] || [ "${{ inputs.targets }}" = "macos" ]; then
-            ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.dmg" "${{ inputs.mode }}" --target macos-arm64 --icon "$ICON_PNG" --name "${{ inputs.app_name }}" --version "${{ inputs.version }}" --publisher "${{ inputs.publisher }}"
-          fi
+          ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.dmg" "$MODE" --target macos-arm64 --icon "$ICON_PNG" --name "$APP_NAME" --version "$VERSION" --publisher "$PUBLISHER"
 
-      - name: Upload isolated Linux & macOS artifacts
+      - name: Upload isolated macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: app-${{ github.actor }}-${{ github.run_id }}-linux-macos
+          name: app-${{ github.actor }}-${{ github.run_id }}-macos
           path: dist/${{ github.actor }}-${{ github.run_id }}/
 
+  # Branch: compile/windows  (or workflow_dispatch targets: all | windows)
   build-windows:
-    if: inputs.targets == 'all' || inputs.targets == 'windows'
+    if: github.ref == 'refs/heads/compile/windows' || (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'windows'))
     runs-on: windows-latest
     timeout-minutes: 20
 
@@ -130,7 +193,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout user source_repo (if provided)
-        if: inputs.source_repo != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.source_repo != ''
         shell: pwsh
         run: git clone --depth 1 "${{ inputs.source_repo }}" user-app
 
@@ -157,8 +220,13 @@ jobs:
           $outDir = "dist/${{ github.actor }}-${{ github.run_id }}"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
-          $entryScript = "${{ inputs.script }}"
-          $iconIco = "${{ inputs.icon_ico }}"
+          $entryScript = if ("${{ inputs.script }}" -ne "") { "${{ inputs.script }}" } else { "package/pak/webview_app/main.dya" }
+          $iconIco = if ("${{ inputs.icon_ico }}" -ne "") { "${{ inputs.icon_ico }}" } else { "icon/icon.ico" }
+          $appName = if ("${{ inputs.app_name }}" -ne "") { "${{ inputs.app_name }}" } else { "Daya App" }
+          $version = if ("${{ inputs.version }}" -ne "") { "${{ inputs.version }}" } else { "3.0.0" }
+          $publisher = if ("${{ inputs.publisher }}" -ne "") { "${{ inputs.publisher }}" } else { "Dwi Bakti N" }
+          $mode = if ("${{ inputs.mode }}" -ne "") { "${{ inputs.mode }}" } else { "webview" }
+
           if ("${{ inputs.source_repo }}" -ne "") {
             if (Test-Path "user-app/$entryScript") { $entryScript = "user-app/$entryScript" }
             if (Test-Path "user-app/$iconIco") { $iconIco = "user-app/$iconIco" }
@@ -167,10 +235,10 @@ jobs:
             $appDir = "apps/${{ github.actor }}-${{ github.run_id }}"
             New-Item -ItemType Directory -Force -Path $appDir | Out-Null
             $entryScript = "$appDir/main.dya"
-            "gui_web `"${{ inputs.app_name }}`" `"${{ inputs.webview_url }}`" 1160 760" | Set-Content -Path $entryScript -Encoding UTF8
+            "gui_web `"$appName`" `"${{ inputs.webview_url }}`" 1160 760" | Set-Content -Path $entryScript -Encoding UTF8
           }
 
-          .\daya.exe build "$entryScript" "$outDir/DayaApp.exe" "${{ inputs.mode }}" --installer --icon "$iconIco" --name "${{ inputs.app_name }}" --version "${{ inputs.version }}" --publisher "${{ inputs.publisher }}"
+          .\daya.exe build "$entryScript" "$outDir/DayaApp.exe" "$mode" --installer --icon "$iconIco" --name "$appName" --version "$version" --publisher "$publisher"
 
       - name: Upload isolated Windows artifacts
         uses: actions/upload-artifact@v4
@@ -178,8 +246,9 @@ jobs:
           name: app-${{ github.actor }}-${{ github.run_id }}-windows
           path: dist/${{ github.actor }}-${{ github.run_id }}/
 
+  # Branch: compile/apk  (or workflow_dispatch targets: all | apk)
   build-android-apk:
-    if: inputs.targets == 'all' || inputs.targets == 'apk' || inputs.mode == 'apk'
+    if: github.ref == 'refs/heads/compile/apk' || (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'apk' || inputs.mode == 'apk'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -188,7 +257,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout user source_repo (if provided)
-        if: inputs.source_repo != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.source_repo != ''
         run: git clone --depth 1 "${{ inputs.source_repo }}" user-app
 
       - name: Setup Java 17
@@ -220,8 +289,12 @@ jobs:
           OUT_DIR="dist/${{ github.actor }}-${{ github.run_id }}"
           mkdir -p "$OUT_DIR"
 
-          ENTRY_SCRIPT="${{ inputs.script }}"
-          ICON_PNG="${{ inputs.icon_png }}"
+          ENTRY_SCRIPT="${{ inputs.script || 'package/pak/webview_app/main.dya' }}"
+          ICON_PNG="${{ inputs.icon_png || 'icon/icon.png' }}"
+          APP_NAME="${{ inputs.app_name || 'Daya App' }}"
+          VERSION="${{ inputs.version || '3.0.0' }}"
+          PUBLISHER="${{ inputs.publisher || 'Dwi Bakti N' }}"
+
           if [ -n "${{ inputs.source_repo }}" ]; then
             [ -f "user-app/$ENTRY_SCRIPT" ] && ENTRY_SCRIPT="user-app/$ENTRY_SCRIPT"
             [ -f "user-app/$ICON_PNG" ] && ICON_PNG="user-app/$ICON_PNG"
@@ -229,13 +302,58 @@ jobs:
           if [ -n "${{ inputs.webview_url }}" ]; then
             mkdir -p "apps/${{ github.actor }}-${{ github.run_id }}"
             ENTRY_SCRIPT="apps/${{ github.actor }}-${{ github.run_id }}/main.dya"
-            printf 'gui_web "%s" "%s" 1160 760\n' "${{ inputs.app_name }}" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
+            printf 'gui_web "%s" "%s" 1160 760\n' "$APP_NAME" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
           fi
 
-          ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.apk" apk --icon "$ICON_PNG" --name "${{ inputs.app_name }}" --version "${{ inputs.version }}" --publisher "${{ inputs.publisher }}"
+          ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.apk" apk --icon "$ICON_PNG" --name "$APP_NAME" --version "$VERSION" --publisher "$PUBLISHER"
 
       - name: Upload isolated Android .apk
         uses: actions/upload-artifact@v4
         with:
           name: app-${{ github.actor }}-${{ github.run_id }}-apk
           path: dist/${{ github.actor }}-${{ github.run_id }}/DayaApp.apk
+
+  # Branch: compile/ios  (or workflow_dispatch targets: all | ios)
+  build-ios:
+    if: github.ref == 'refs/heads/compile/ios' || (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'ios' || inputs.mode == 'ios'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Daya compiler repository
+        uses: actions/checkout@v4
+
+      - name: Checkout user source_repo (if provided)
+        if: github.event_name == 'workflow_dispatch' && inputs.source_repo != ''
+        run: git clone --depth 1 "${{ inputs.source_repo }}" user-app
+
+      - name: Build isolated iOS WKWebView Package (.ipa / Xcode Project)
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          OUT_DIR="dist/${{ github.actor }}-${{ github.run_id }}"
+          mkdir -p "$OUT_DIR"
+
+          ENTRY_SCRIPT="${{ inputs.script || 'package/pak/webview_app/main.dya' }}"
+          ICON_PNG="${{ inputs.icon_png || 'icon/icon.png' }}"
+          APP_NAME="${{ inputs.app_name || 'Daya App' }}"
+          VERSION="${{ inputs.version || '3.0.0' }}"
+          PUBLISHER="${{ inputs.publisher || 'Dwi Bakti N' }}"
+
+          if [ -n "${{ inputs.source_repo }}" ]; then
+            [ -f "user-app/$ENTRY_SCRIPT" ] && ENTRY_SCRIPT="user-app/$ENTRY_SCRIPT"
+            [ -f "user-app/$ICON_PNG" ] && ICON_PNG="user-app/$ICON_PNG"
+          fi
+          if [ -n "${{ inputs.webview_url }}" ]; then
+            mkdir -p "apps/${{ github.actor }}-${{ github.run_id }}"
+            ENTRY_SCRIPT="apps/${{ github.actor }}-${{ github.run_id }}/main.dya"
+            printf 'gui_web "%s" "%s" 1160 760\n' "$APP_NAME" "${{ inputs.webview_url }}" > "$ENTRY_SCRIPT"
+          fi
+
+          ./daya build "$ENTRY_SCRIPT" "$OUT_DIR/DayaApp.ipa" ios --icon "$ICON_PNG" --name "$APP_NAME" --version "$VERSION" --publisher "$PUBLISHER"
+
+      - name: Upload isolated iOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ github.actor }}-${{ github.run_id }}-ios
+          path: dist/${{ github.actor }}-${{ github.run_id }}/

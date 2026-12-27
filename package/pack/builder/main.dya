@@ -51,6 +51,10 @@ mod build_android_apk(dya_file, out_apk, icon_file="icon/icon.png", app_name="",
     build_app(dya_file, out_apk, "apk", icon_file, "apk", app_name, version, publisher)
 end
 
+mod build_ios_ipa(dya_file, out_ipa, icon_file="icon/icon.png", app_name="", version="3.0.0", publisher="Dwi Bakti N"):
+    build_app(dya_file, out_ipa, "ios", icon_file, "ios", app_name, version, publisher)
+end
+
 mod build_all_webview(dya_file, out_prefix, icon_file="icon/icon.png", app_name="", version="3.0.0", publisher="Dwi Bakti N"):
     build_app(dya_file, out_prefix, "webview", icon_file, "all", app_name, version, publisher)
 end
